@@ -364,6 +364,8 @@ struct FullScreenAudioPlayerView: View {
                     .font(.body.monospacedDigit().weight(.medium))
                     .frame(width: 44, height: 44)
             }
+            .accessibilityLabel("Скорость воспроизведения")
+            .accessibilityValue(String(format: "%gx", Double(engine.playbackSpeed)))
 
             Spacer()
 

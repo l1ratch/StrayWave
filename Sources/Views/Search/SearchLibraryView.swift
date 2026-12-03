@@ -50,6 +50,8 @@ struct SearchLibraryView: View {
                             ForEach(results) { item in
                                 MediaRowView(item: item)
                                     .onTapGesture { play(item) }
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityLabel("\(item.title), \(item.displayArtist)")
                             }
                         } header: {
                             if !query.isEmpty { Text("Треки") }

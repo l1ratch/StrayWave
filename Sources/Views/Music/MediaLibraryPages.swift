@@ -168,6 +168,8 @@ struct MediaTrackRows: View {
         ForEach(items) { item in
             MediaRowView(item: item)
                 .onTapGesture { play(item) }
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("\(item.title), \(item.displayArtist)")
                 .swipeActions(edge: .leading) {
                     Button { engine.playNext(item) } label: {
                         Label("Следующим", systemImage: "text.line.first.and.arrowtriangle.forward")
@@ -671,6 +673,8 @@ struct VideoGrid: View {
             ForEach(items) { item in
                 VideoCell(item: item)
                     .onTapGesture { play(item) }
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("\(item.title), \(item.displayArtist)")
                     .contextMenu {
                         Button { item.isFavorite.toggle() } label: {
                             Label("Избранное", systemImage: item.isFavorite ? "heart.slash" : "heart")
