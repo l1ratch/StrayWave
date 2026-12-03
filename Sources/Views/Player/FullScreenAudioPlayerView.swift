@@ -33,35 +33,20 @@ struct FullScreenAudioPlayerView: View {
     private var currentItem: MediaItem? { engine.currentItem }
 
     var body: some View {
-        // GeometryReader — корневой: только он даёт ФАКТИЧЕСКИЙ размер кадра.
-        // Фон и контент получают его явно, ни один слой не навязывает свой
-        // натуральный размер остальным (см. комментарий у background).
         GeometryReader { geo in
             ZStack {
                 background(width: geo.size.width, height: geo.size.height)
 
                 if let item = currentItem {
-                    // Квадрат: не шире контейнера и не выше остатка места.
                     let side = max(120, min(geo.size.width - 48, geo.size.height - chromeHeight, 340))
 
+                    // Без frame(height:) — иначе контент рисуется от верхней
+                    // границы кадра, а системная safe area снизу обрезает
+                    // последний ряд и фон выглядит «чужим» полосой.
                     ScrollView(.vertical) {
                         VStack(spacing: 0) {
-                            HStack {
-                                Spacer()
-                                Button {
-                                    dismiss()
-                                } label: {
-                                    Image(systemName: "chevron.compact.down")
-                                        .font(.system(size: 22, weight: .semibold))
-                                        .foregroundStyle(.white.opacity(0.75))
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .accessibilityLabel("Закрыть плеер")
-                            }
-
                             artworkBlock(item: item, side: side)
-                                .padding(.top, 8)
+                                .padding(.top, 12)
                                 .padding(.bottom, 20)
 
                             titleRow(item: item)
@@ -76,12 +61,17 @@ struct FullScreenAudioPlayerView: View {
                             actionBar(item: item)
                         }
                         .padding(.horizontal, 24)
-                        .padding(.bottom, 16)
-                        .frame(width: geo.size.width, alignment: .leading)
-                        .frame(minHeight: geo.size.height)
+                        .padding(.bottom, 8)
+                        .frame(maxWidth: .infinity)
+                        // Горизонтальный свайп по ВСЕЙ области (включая имя
+                        // трека) — раньше жест висел только на обложке.
+                        .gesture(horizontalSwipe)
                     }
                     .scrollIndicators(.hidden)
                     .frame(width: geo.size.width, height: geo.size.height)
+                    // Вертикальный свайп вниз закрывает плеер; simultaneous
+                    // не мешает системному скроллу и свайпу листа.
+                    .simultaneousGesture(dismissDrag)
                 } else {
                     ContentUnavailableView("Ничего не играет", systemImage: "music.note")
                         .frame(width: geo.size.width, height: geo.size.height)
@@ -156,8 +146,6 @@ struct FullScreenAudioPlayerView: View {
             .scaleEffect(engine.isPlaying ? 1.0 : 0.92)
             .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.75), value: engine.isPlaying)
             .offset(x: artworkDrag)
-            .contentShape(Rectangle())
-            .gesture(artworkDragGesture())
             .frame(maxWidth: .infinity)
             .onAppear {
                 DebugLog.shared.add("🎨 player: side=\(Int(side))")
@@ -175,8 +163,10 @@ struct FullScreenAudioPlayerView: View {
         }
     }
 
-    private func artworkDragGesture() -> some Gesture {
-        DragGesture(minimumDistance: 8)
+    /// Горизонтальный свайп по ЛЮБОЙ области плеера (включая имя трека):
+    /// следующий/предыдущий трек. Висит на всем VStack с контентом.
+    private var horizontalSwipe: some Gesture {
+        DragGesture(minimumDistance: 16)
             .onChanged { value in
                 guard !swipeBusy, abs(value.translation.width) > abs(value.translation.height) else { return }
                 let raw = value.translation.width
@@ -216,6 +206,18 @@ struct FullScreenAudioPlayerView: View {
 
     private var hasNext: Bool { engine.queueLogic.next() != nil || engine.queueLogic.repeatMode != .off }
     private var hasPrevious: Bool { engine.queueLogic.previous() != nil || engine.displayedPosition > 3 }
+
+    /// Свайп вниз закрывает плеер, даже когда контент помещается в экран и
+    /// ScrollView не скроллится. Пустая команда — только на «чистом» вниз.
+    private var dismissDrag: some Gesture {
+        DragGesture(minimumDistance: 40)
+            .onEnded { value in
+                let dy = value.translation.height
+                let vx = abs(value.translation.width)
+                guard dy > 110, dy > vx * 1.5 else { return }
+                dismiss()
+            }
+    }
 
     // MARK: - Заголовки
 

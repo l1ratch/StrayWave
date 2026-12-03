@@ -56,10 +56,8 @@ struct RootTabView: View {
             guard selection == .search, app.searchQuery.isEmpty else { return }
             selection = lastNonSearchTab
         }
-        // Раскрытый плеер — снова sheet: нативный свайп вниз для закрытия.
-        // В fullScreenCover свайпа нет, и выйти из плеера было нечем.
-        // «Уезжала» не карточка листа, а переполнение по высоте — оно
-        // устранено в самом плеере (прокручиваемый макет).
+        // Раскрытый плеер: sheet. Свайп вниз и так работает через системный
+        // drag indicator; дополнительная стрелка в плеере — дубль, убрана.
         .sheet(isPresented: $showFullPlayer) {
             FullScreenAudioPlayerView()
                 .presentationDetents([.large])
