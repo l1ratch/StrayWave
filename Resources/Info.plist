@@ -30,14 +30,15 @@
 	<array>
 		<string>audio</string>
 	</array>
-	<!-- Только портрет: на части устройств листы адаптировались под ландшафт
-	     («плеер думает, что телефон на боку») — фиксируем ориентацию. -->
+	<!-- Портретная ориентация объявлена и здесь, и в AppDelegate
+	     (UIApplicationDelegateAdaptor) — оба уровня согласованы. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 	</array>
-	<!-- Радио: большинство региональных потоков идут по http без TLS. -->
+	<!-- Радио: пользователь может добавить СВОЙ поток на любом домене,
+	     в том числе http — узкий список исключений здесь невозможен. -->
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoads</key>

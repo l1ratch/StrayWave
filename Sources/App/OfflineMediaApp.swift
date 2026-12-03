@@ -3,13 +3,8 @@ import SwiftData
 import CoreSpotlight
 import UIKit
 
-/// Ориентация задаётся НА УРОВНЕ СЦЕНЫ.
-///
-/// В SwiftUI-lifecycle ключ Info.plist `UISupportedInterfaceOrientations`
-/// сценой не читается — ориентациями рулит UIApplicationDelegate. Без этого
-/// сцена могла жить в ландшафте: SwiftUI раскладывал контент по широкому
-/// окну, а `UIScreen.bounds` (не отражает ориентацию сцены на iOS 26)
-/// возвращал портретную ширину — плеер «думал, что телефон на боку».
+/// Ориентация объявлена и в Info.plist, и здесь через
+/// UIApplicationDelegateAdaptor: оба уровня согласованы и задают портрет.
 final class AppDelegate: NSObject, UIApplicationDelegate {
     func application(
         _ application: UIApplication,

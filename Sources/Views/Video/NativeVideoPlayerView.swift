@@ -10,6 +10,10 @@ struct NativeVideoPlayerView: UIViewControllerRepresentable {
     func makeUIViewController(context: Context) -> AVPlayerViewController {
         let controller = AVPlayerViewController()
         controller.player = player
+        // Мы сами публикуем nowPlayingInfo в NowPlayingBridge. Если AVKit
+        // сделает это за нас, он перезапишет инфу движка/радио и системные
+        // кнопки управления «повисят» на мёртвом контроллере.
+        controller.updatesNowPlayingInfoCenter = false
         controller.allowsPictureInPicturePlayback = true
         controller.canStartPictureInPictureAutomaticallyFromInline = true
         controller.allowsVideoFrameAnalysis = true

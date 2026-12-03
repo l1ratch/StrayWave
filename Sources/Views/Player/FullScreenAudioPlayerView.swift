@@ -12,6 +12,7 @@ import CoreGraphics
 struct FullScreenAudioPlayerView: View {
     @Environment(MediaPlayerEngine.self) private var engine
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var showQueue = false
     @State private var showInfo = false
@@ -22,6 +23,7 @@ struct FullScreenAudioPlayerView: View {
     // Свайп обложек (механика Cosmos/Apple Music).
     @State private var artworkDrag: CGFloat = 0
     @State private var swipeBusy = false
+    @State private var swipeTick = 0
     private let pageDistance: CGFloat = 300
 
     /// Высота всего, кроме обложки: шапка, заголовки, перемотка, транспорт,
@@ -42,7 +44,7 @@ struct FullScreenAudioPlayerView: View {
                     // Квадрат: не шире контейнера и не выше остатка места.
                     let side = max(120, min(geo.size.width - 48, geo.size.height - chromeHeight, 340))
 
-                    ScrollView(.vertical, showsIndicators: false) {
+                    ScrollView(.vertical) {
                         VStack(spacing: 0) {
                             HStack {
                                 Spacer()
@@ -88,6 +90,7 @@ struct FullScreenAudioPlayerView: View {
             .frame(width: geo.size.width, height: geo.size.height)
         }
         .task(id: currentItem?.artworkFileName) { await loadArtwork() }
+        .sensoryFeedback(.impact(weight: .light), trigger: swipeTick)
         .sheet(isPresented: $showQueue) { QueueSheetView() }
         .sheet(isPresented: $showInfo) {
             if let item = currentItem { MediaInfoSheet(item: item) }
@@ -151,7 +154,7 @@ struct FullScreenAudioPlayerView: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .shadow(color: .black.opacity(0.35), radius: 20, y: 12)
             .scaleEffect(engine.isPlaying ? 1.0 : 0.92)
-            .animation(.spring(response: 0.45, dampingFraction: 0.75), value: engine.isPlaying)
+            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.75), value: engine.isPlaying)
             .offset(x: artworkDrag)
             .contentShape(Rectangle())
             .gesture(artworkDragGesture())
@@ -189,16 +192,19 @@ struct FullScreenAudioPlayerView: View {
                 let shouldCommit = distance > pageDistance * 0.22 || projected > pageDistance * 0.34
                 let goingNext = value.translation.width < 0
                 guard shouldCommit, (goingNext ? hasNext : hasPrevious) else {
-                    withAnimation(.spring(response: 0.36, dampingFraction: 0.82)) { artworkDrag = 0 }
+                    withAnimation(reduceMotion ? nil : .spring(response: 0.36, dampingFraction: 0.82)) { artworkDrag = 0 }
                     return
                 }
                 swipeBusy = true
-                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                withAnimation(.timingCurve(0.2, 0.8, 0.2, 1, duration: 0.24)) {
+                swipeTick += 1
+                let animation: Animation? = reduceMotion
+                    ? nil
+                    : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.24)
+                withAnimation(animation) {
                     artworkDrag = goingNext ? -pageDistance : pageDistance
                 }
                 Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(240))
+                    try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 240))
                     if goingNext { engine.next() } else { engine.previous() }
                     var transaction = Transaction()
                     transaction.disablesAnimations = true

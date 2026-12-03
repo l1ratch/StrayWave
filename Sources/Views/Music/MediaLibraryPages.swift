@@ -116,7 +116,7 @@ struct PlaylistStrip: View {
                 Text("Плейлисты")
                     .font(.title3.weight(.bold))
                     .padding(.horizontal, 20)
-                ScrollView(.horizontal, showsIndicators: false) {
+                ScrollView(.horizontal) {
                     HStack(spacing: 14) {
                         ForEach(matching) { playlist in
                             NavigationLink(value: playlist.id) {
@@ -140,6 +140,7 @@ struct PlaylistStrip: View {
                         }
                     }
                     .padding(.horizontal, 20)
+                    .scrollIndicators(.hidden)
                 }
             }
         }
