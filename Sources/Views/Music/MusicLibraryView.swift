@@ -25,28 +25,23 @@ struct MusicLibraryView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    if items.isEmpty {
-                        ContentUnavailableView {
-                            Label("Музыки пока нет", systemImage: "music.note")
-                        } description: {
-                            Text("Скопируйте файлы в папку StrayWave в приложении «Файлы» или добавьте их кнопкой «+» — треки появятся автоматически.")
+            Group {
+                if items.isEmpty {
+                    emptyState
+                } else {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 0) {
+                            header
+                            rows
                         }
-                        .padding(.top, 60)
-                    } else {
-                        rows
                     }
+                    .scrollIndicators(.hidden)
+                    // Пул-ту-рефреш: ручной перескан папки.
+                    .refreshable { await app.rescanLibrary() }
                 }
             }
-            .scrollIndicators(.hidden)
-            // Пул-ту-рефреш: ручной перескан папки (логика импорта/поиска).
-            .refreshable { await app.rescanLibrary() }
             // Навбар скрыт, как в медиатеке Apple Music: крупный заголовок и
-            // кнопка «+» живут в одной строке внутри контента. Системные
-            // слоты (principal/leading) не дают ни «от левого края + в одну
-            // строку», ни крупного кегля — проверено скриншотами CI.
+            // кнопка «+» живут в одной строке внутри контента.
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: MusicRoute.self) { route in
                 switch route {
@@ -66,6 +61,30 @@ struct MusicLibraryView: View {
                 PlaylistCreateSheet(kind: .audio)
             }
         }
+    }
+
+    /// Пустое состояние: заголовок сверху, по центру — пояснение и действие.
+    private var emptyState: some View {
+        VStack(spacing: 0) {
+            header
+            Spacer(minLength: 0)
+            ContentUnavailableView {
+                Label("Музыки пока нет", systemImage: "music.note")
+            } description: {
+                Text("Скопируйте файлы в папку StrayWave в приложении «Файлы» или добавьте их из хранилища.")
+            } actions: {
+                Button {
+                    FilePickerPresenter.present { urls in
+                        Task { await app.importer.importFromFiles(urls: urls) }
+                    }
+                } label: {
+                    Text("Добавить из «Файлов»…")
+                }
+                .buttonStyle(.borderedProminent)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var header: some View {
