@@ -31,3 +31,25 @@ enum Size {
     /// Обложка мини-плеера.
     static let miniArtwork: CGFloat = 34
 }
+
+enum RussianPlural {
+    static func tracks(_ count: Int) -> String {
+        let mod100 = count % 100
+        let mod10 = count % 10
+        let word: String
+        if mod100 >= 11 && mod100 <= 14 {
+            word = "треков"
+        } else if mod10 == 1 {
+            word = "трек"
+        } else if mod10 >= 2 && mod10 <= 4 {
+            word = "трека"
+        } else {
+            word = "треков"
+        }
+        return "\(count) \(word)"
+    }
+
+    static func count(_ count: Int, kind: MediaKind) -> String {
+        kind == .video ? "\(count) видео" : tracks(count)
+    }
+}

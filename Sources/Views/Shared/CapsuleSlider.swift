@@ -27,12 +27,14 @@ struct CapsuleSlider: View {
                 Capsule()
                     .fill(Color.white.opacity(0.22))
                     .frame(height: height)
-                Capsule()
+                Rectangle()
                     .fill(fillColor)
-                    .frame(width: max(fraction * width, height), height: height)
+                    .frame(width: fraction * width, height: height)
             }
+            .frame(height: height)
+            .clipShape(Capsule())
             .frame(maxHeight: .infinity)
-            .animation(.easeOut(duration: 0.15), value: dragging)
+            .animation(.snappy(duration: 0.18), value: dragging)
             .contentShape(Rectangle())
             .gesture(
                 DragGesture(minimumDistance: 0)

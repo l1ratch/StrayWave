@@ -2,21 +2,9 @@ import SwiftUI
 import UIKit
 import CoreGraphics
 
-/// Раскрытый аудиоплеер.
-///
-/// Структура: размытый фон от обложки → вертикальный контент
-/// (обложка · заголовок · перемотка · транспорт · нижний ряд).
-///
-/// Жесты:
-/// • свайп ← → по ЛЮБОЙ области — следующий/предыдущий трек (обложка едет
-///   за пальцем, как в Apple Music);
-/// • свайп вниз — закрыть плеер;
-/// • двойной тап по обложке — пауза/воспроизведение;
-/// • долгое нажатие по обложке — контекстное меню (избранное, очередь, инфо).
-///
-/// Геометрия: корневой GeometryReader даёт фактический размер кадра, фон и
-/// контент получают его явно. Обложка ограничена и шириной, и остатком
-/// высоты, поэтому не может вылезти за экран ни по одной оси.
+/// Раскрытый плеер в стиле Apple Music: обложка, заголовок с избранным/меню,
+/// перемотка (или LIVE-индикатор для радио), транспорт, громкость и нижний
+/// стеклянный ряд действий.
 struct FullScreenAudioPlayerView: View {
     @Environment(MediaPlayerEngine.self) private var engine
     @Environment(\.dismiss) private var dismiss
@@ -29,106 +17,200 @@ struct FullScreenAudioPlayerView: View {
     @State private var artwork: UIImage?
 
     @State private var artworkDrag: CGFloat = 0
-    @State private var swipeBusy = false
+    @State private var swipeDirection: Edge = .trailing
     @State private var swipeTick = 0
-
-    /// Высота всего, кроме обложки: заголовки, перемотка, транспорт и нижний
-    /// ряд с отступами (измерено по фактическим размерам элементов).
-    private let chromeHeight: CGFloat = 300
-    private let pageDistance: CGFloat = 300
-
-    private var currentItem: MediaItem? { engine.currentItem }
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
                 backdrop(width: geo.size.width, height: geo.size.height)
 
-                if let item = currentItem {
-                    playerContent(item: item, size: geo.size)
+                if let item = engine.currentItem {
+                    trackContent(item: item, size: geo.size)
+                } else if let radio = engine.radioNowPlaying {
+                    radioContent(radio: radio, size: geo.size)
                 } else {
                     ContentUnavailableView("Ничего не играет", systemImage: "music.note")
+                        .foregroundStyle(.white)
                         .frame(width: geo.size.width, height: geo.size.height)
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .task(id: currentItem?.artworkFileName) { await loadArtwork() }
+        .task(id: engine.currentItem?.artworkFileName) { await loadArtwork() }
         .sensoryFeedback(.impact(weight: .light), trigger: swipeTick)
         .sheet(isPresented: $showQueue) { QueueSheetView() }
         .sheet(isPresented: $showInfo) {
-            if let item = currentItem { MediaInfoSheet(item: item) }
+            if let item = engine.currentItem { MediaInfoSheet(item: item) }
         }
     }
 
-    // MARK: - Content
+    // MARK: - Трек
 
-    private func playerContent(item: MediaItem, size: CGSize) -> some View {
-        // Высота дока действий (капсула + отступы): из неё считаем и
-        // доступную высоту под обложку, и центрирование середины.
-        let dockHeight: CGFloat = 76
-        let middleHeight = max(0, size.height - dockHeight)
-        let side = artworkSide(in: CGSize(width: size.width, height: middleHeight))
+    private func trackContent(item: MediaItem, size: CGSize) -> some View {
+        let side = max(160, min(size.width - 56, size.height * 0.43, Size.playerArtworkMax))
 
-        // Двухуровневая композиция: прокручиваемая СЕРЕДИНА, отцентрованная
-        // по доступной высоте (Spacer'ы внутри minHeight), и закреплённый
-        // док действий внизу. Пустого поля под транспортом больше нет.
         return VStack(spacing: 0) {
-            ScrollView(.vertical) {
-                VStack(spacing: 0) {
-                    Spacer(minLength: Spacing.medium)
+            Spacer(minLength: Spacing.large)
 
-                    artworkBlock(item: item, side: side)
-                        .padding(.bottom, Spacing.large)
+            artworkBlock(item: item, side: side)
+                .id(item.id)
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .asymmetric(
+                            insertion: .move(edge: swipeDirection).combined(with: .opacity),
+                            removal: .move(edge: swipeDirection == .trailing ? .leading : .trailing).combined(with: .opacity)
+                        )
+                )
 
-                    titleBlock(item: item)
-                        .padding(.bottom, Spacing.medium)
+            Spacer(minLength: Spacing.mediumLarge)
 
-                    scrubber(item: item)
-                        .padding(.bottom, Spacing.xSmall)
+            titleRow(item: item)
+                .padding(.bottom, Spacing.medium)
 
-                    PlayerTransportView(
-                        isPlaying: engine.isPlaying,
-                        isShuffled: engine.queueLogic.isShuffled,
-                        repeatMode: engine.queueLogic.repeatMode,
-                        onShuffle: { engine.toggleShuffle() },
-                        onPrevious: { engine.previous() },
-                        onTogglePlay: { engine.togglePlayPause() },
-                        onNext: { engine.next() },
-                        onCycleRepeat: { engine.cycleRepeatMode() }
-                    )
+            scrubber(item: item)
+                .padding(.bottom, Spacing.medium)
 
-                    Spacer(minLength: Spacing.large)
+            PlayerTransportView(
+                isPlaying: engine.isPlaying,
+                canGoPrevious: hasPrevious,
+                canGoNext: hasNext,
+                onPrevious: {
+                    swipeDirection = .leading
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+                        engine.previous()
+                    }
+                },
+                onTogglePlay: { engine.togglePlayPause() },
+                onNext: {
+                    swipeDirection = .trailing
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+                        engine.next()
+                    }
                 }
-                .padding(.horizontal, Spacing.large)
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: middleHeight)
-                .contentShape(Rectangle())
-                .simultaneousGesture(horizontalSwipe)
-            }
-            .scrollIndicators(.hidden)
-            .frame(height: middleHeight)
+            )
+            .padding(.bottom, Spacing.mediumLarge)
+
+            volumeSlider
+                .padding(.bottom, Spacing.mediumLarge)
 
             PlayerActionBarView(
-                isFavorite: item.isFavorite,
                 speed: engine.playbackSpeed,
+                isShuffled: engine.queueLogic.isShuffled,
+                repeatMode: engine.queueLogic.repeatMode,
                 prioritizesVideoDevices: item.kind == .video,
-                onQueue: { showQueue = true },
                 onSpeed: { engine.setSpeed($0) },
-                onFavorite: { item.isFavorite.toggle() },
-                onInfo: { showInfo = true }
+                onShuffle: { engine.toggleShuffle() },
+                onCycleRepeat: { engine.cycleRepeatMode() },
+                onQueue: { showQueue = true }
             )
-            .padding(.horizontal, Spacing.large)
-            .padding(.bottom, Spacing.small)
+            .padding(.bottom, Spacing.medium)
         }
+        .padding(.horizontal, Spacing.large)
         .frame(width: size.width, height: size.height)
-        .simultaneousGesture(dismissDrag)
     }
 
-    // MARK: - Геометрия
+    // MARK: - Радио
 
-    private func artworkSide(in size: CGSize) -> CGFloat {
-        max(140, min(size.width - 64, size.height - chromeHeight, Size.playerArtworkMax))
+    private func radioContent(radio: MediaPlayerEngine.RadioNowPlaying, size: CGSize) -> some View {
+        let side = max(160, min(size.width - 56, size.height * 0.43, Size.playerArtworkMax))
+
+        return VStack(spacing: 0) {
+            Spacer(minLength: Spacing.large)
+
+            ZStack {
+                RoundedRectangle(cornerRadius: Radius.artworkLarge, style: .continuous)
+                    .fill(
+                        LinearGradient(
+                            colors: [Color(red: 0.35, green: 0.16, blue: 0.65), Color(red: 0.12, green: 0.25, blue: 0.58)],
+                            startPoint: .topLeading,
+                            endPoint: .bottomTrailing
+                        )
+                    )
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .font(.system(size: side * 0.32, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+                    .symbolEffect(.variableColor.iterative, options: .repeating, isActive: engine.isPlaying)
+            }
+            .frame(width: side, height: side)
+            .shadow(color: .black.opacity(engine.isPlaying ? 0.45 : 0.2), radius: engine.isPlaying ? 26 : 12, y: engine.isPlaying ? 14 : 6)
+            .scaleEffect(engine.isPlaying ? 1 : 0.86)
+            .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.25), value: engine.isPlaying)
+
+            Spacer(minLength: Spacing.mediumLarge)
+
+            VStack(alignment: .leading, spacing: Spacing.xxSmall) {
+                Text(radio.title)
+                    .font(.title2.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                Text("Радио · \(radio.subtitle)")
+                    .font(.body)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.bottom, Spacing.medium)
+
+            HStack(spacing: Spacing.xSmall) {
+                Circle()
+                    .fill(engine.isPlaying ? Color.red : Color.white.opacity(0.4))
+                    .frame(width: 8, height: 8)
+                Text(engine.isPlaying ? "ПРЯМОЙ ЭФИР" : "ПАУЗА")
+                    .font(.caption.weight(.bold))
+                    .tracking(0.8)
+                    .foregroundStyle(.white.opacity(0.75))
+                Spacer()
+            }
+            .frame(height: 36)
+            .padding(.bottom, Spacing.medium)
+
+            HStack(spacing: Spacing.xxLarge) {
+                Button {
+                    engine.isPlaying ? engine.pause() : engine.play()
+                } label: {
+                    Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
+                        .font(.system(size: 44, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 72, height: 72)
+                        .contentShape(Circle())
+                        .contentTransition(.symbolEffect(.replace))
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(engine.isPlaying ? "Пауза" : "Воспроизвести")
+
+                Button {
+                    RadioService.shared.stop()
+                    dismiss()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.system(size: 28, weight: .semibold))
+                        .foregroundStyle(.white.opacity(0.8))
+                        .frame(width: 56, height: 56)
+                        .contentShape(Circle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Остановить радио")
+            }
+            .padding(.bottom, Spacing.mediumLarge)
+
+            volumeSlider
+                .padding(.bottom, Spacing.mediumLarge)
+
+            GlassEffectContainer(spacing: 12) {
+                HStack(spacing: Spacing.medium) {
+                    AirPlayRoutePicker(prioritizesVideoDevices: false, tintColor: .white)
+                        .frame(width: 24, height: 24)
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                        .glassEffect(.regular.interactive(), in: Circle())
+                        .accessibilityLabel("AirPlay")
+                }
+            }
+            .padding(.bottom, Spacing.medium)
+        }
+        .padding(.horizontal, Spacing.large)
+        .frame(width: size.width, height: size.height)
     }
 
     // MARK: - Обложка
@@ -137,18 +219,25 @@ struct FullScreenAudioPlayerView: View {
         artworkView(item: item)
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: Radius.artworkLarge, style: .continuous))
-            .shadow(color: .black.opacity(0.45), radius: 28, y: 16)
-            .scaleEffect(engine.isPlaying ? 1 : 0.9)
-            .animation(reduceMotion ? nil : .spring(response: 0.45, dampingFraction: 0.78), value: engine.isPlaying)
+            .shadow(
+                color: .black.opacity(engine.isPlaying ? 0.45 : 0.22),
+                radius: engine.isPlaying ? 26 : 12,
+                y: engine.isPlaying ? 14 : 6
+            )
+            .scaleEffect(engine.isPlaying ? 1 : 0.86)
+            .animation(reduceMotion ? nil : .spring(duration: 0.45, bounce: 0.25), value: engine.isPlaying)
             .offset(x: artworkDrag)
             .contentShape(Rectangle())
+            .gesture(horizontalSwipe)
             .onTapGesture(count: 2) { engine.togglePlayPause() }
             .contextMenu {
                 Button {
                     item.isFavorite.toggle()
                 } label: {
-                    Label(item.isFavorite ? "Убрать из избранного" : "В избранное",
-                          systemImage: item.isFavorite ? "heart.slash" : "heart")
+                    Label(
+                        item.isFavorite ? "Убрать из избранного" : "В избранное",
+                        systemImage: item.isFavorite ? "heart.slash" : "heart"
+                    )
                 }
                 Button { showQueue = true } label: {
                     Label("Очередь", systemImage: "list.bullet")
@@ -173,26 +262,64 @@ struct FullScreenAudioPlayerView: View {
         }
     }
 
-    // MARK: - Заголовок
+    // MARK: - Заголовок + Избранное + Меню
 
-    private func titleBlock(item: MediaItem) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.xxSmall) {
-            Text(item.title)
-                .font(.title2.weight(.bold))
-                .foregroundStyle(.white)
-                .lineLimit(2)
-                .minimumScaleFactor(0.8)
-            Text(item.displayArtist)
-                .font(.subheadline)
-                .foregroundStyle(.white.opacity(0.6))
-                .lineLimit(1)
+    private func titleRow(item: MediaItem) -> some View {
+        HStack(alignment: .center, spacing: Spacing.small) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title)
+                    .font(.title3.weight(.bold))
+                    .foregroundStyle(.white)
+                    .lineLimit(2)
+                    .minimumScaleFactor(0.85)
+                Text(item.displayArtist)
+                    .font(.body)
+                    .foregroundStyle(.white.opacity(0.65))
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(item.title), \(item.displayArtist)")
+
+            GlassEffectContainer(spacing: 8) {
+                HStack(spacing: Spacing.xSmall) {
+                    Button {
+                        item.isFavorite.toggle()
+                    } label: {
+                        Image(systemName: item.isFavorite ? "heart.fill" : "heart")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(item.isFavorite ? Color.pink : Color.white.opacity(0.9))
+                            .frame(width: 36, height: 36)
+                            .contentShape(Circle())
+                            .contentTransition(.symbolEffect(.replace))
+                    }
+                    .buttonStyle(PressableStyle())
+                    .glassEffect(.regular.interactive(), in: Circle())
+                    .sensoryFeedback(.selection, trigger: item.isFavorite)
+                    .accessibilityLabel(item.isFavorite ? "Убрать из избранного" : "В избранное")
+
+                    Menu {
+                        Button { showInfo = true } label: {
+                            Label("Информация о треке", systemImage: "info.circle")
+                        }
+                        Button { showQueue = true } label: {
+                            Label("Открыть очередь", systemImage: "list.bullet")
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis")
+                            .font(.body.weight(.semibold))
+                            .foregroundStyle(.white.opacity(0.9))
+                            .frame(width: 36, height: 36)
+                            .contentShape(Circle())
+                    }
+                    .glassEffect(.regular.interactive(), in: Circle())
+                    .accessibilityLabel("Дополнительно")
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("\(item.title), \(item.displayArtist)")
     }
 
-    // MARK: - Перемотка
+    // MARK: - Перемотка и громкость
 
     private func scrubber(item: MediaItem) -> some View {
         let duration = max(item.duration, 1)
@@ -209,64 +336,65 @@ struct FullScreenAudioPlayerView: View {
         )
     }
 
-    // MARK: - Жесты
+    private var volumeSlider: some View {
+        @Bindable var engine = engine
+        return HStack(spacing: Spacing.small) {
+            Image(systemName: "speaker.fill")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.55))
+                .accessibilityHidden(true)
+
+            CapsuleSlider(
+                value: Binding(
+                    get: { Double(engine.volume) },
+                    set: { engine.volume = Float($0) }
+                ),
+                range: 0...1,
+                idleHeight: 5,
+                activeHeight: 8,
+                fillColor: .white.opacity(0.85)
+            )
+            .frame(height: 22)
+            .accessibilityLabel("Громкость")
+
+            Image(systemName: "speaker.wave.3.fill")
+                .font(.caption)
+                .foregroundStyle(.white.opacity(0.55))
+                .accessibilityHidden(true)
+        }
+    }
+
+    // MARK: - Свайп обложки (переключение треков)
 
     private var horizontalSwipe: some Gesture {
         DragGesture(minimumDistance: 16)
             .onChanged { value in
-                guard !swipeBusy,
-                      abs(value.translation.width) > abs(value.translation.height) * 1.2 else { return }
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
                 let raw = value.translation.width
                 let goingNext = raw < 0
                 let allowed = goingNext ? hasNext : hasPrevious
-                let clamped = allowed ? raw : raw * 0.18
-                artworkDrag = min(max(clamped, -pageDistance), pageDistance)
+                artworkDrag = allowed ? raw * 0.65 : raw * 0.18
             }
             .onEnded { value in
-                guard !swipeBusy,
-                      abs(value.translation.width) > abs(value.translation.height) * 1.2 else {
-                    resetDrag()
-                    return
-                }
                 let distance = abs(value.translation.width)
                 let projected = abs(value.predictedEndTranslation.width)
-                let shouldCommit = distance > pageDistance * 0.2 || projected > pageDistance * 0.3
+                let shouldCommit = (distance > 70 || projected > 140)
+                    && abs(value.translation.width) > abs(value.translation.height)
                 let goingNext = value.translation.width < 0
-                guard shouldCommit, (goingNext ? hasNext : hasPrevious) else {
-                    resetDrag()
-                    return
-                }
-                swipeBusy = true
-                swipeTick += 1
-                let animation: Animation? = reduceMotion
-                    ? nil
-                    : .timingCurve(0.2, 0.8, 0.2, 1, duration: 0.24)
-                withAnimation(animation) {
-                    artworkDrag = goingNext ? -pageDistance : pageDistance
-                }
-                Task { @MainActor in
-                    try? await Task.sleep(for: .milliseconds(reduceMotion ? 0 : 230))
-                    if goingNext { engine.next() } else { engine.previous() }
-                    resetDrag()
-                    swipeBusy = false
+
+                if shouldCommit, (goingNext ? hasNext : hasPrevious) {
+                    swipeTick += 1
+                    swipeDirection = goingNext ? .trailing : .leading
+                    withAnimation(reduceMotion ? nil : .snappy(duration: 0.3)) {
+                        artworkDrag = 0
+                        if goingNext { engine.next() } else { engine.previous() }
+                    }
+                } else {
+                    withAnimation(reduceMotion ? nil : .spring(duration: 0.35, bounce: 0.25)) {
+                        artworkDrag = 0
+                    }
                 }
             }
-    }
-
-    private var dismissDrag: some Gesture {
-        DragGesture(minimumDistance: 40)
-            .onEnded { value in
-                let dy = value.translation.height
-                let dx = abs(value.translation.width)
-                guard dy > 120, dy > dx * 1.5 else { return }
-                dismiss()
-            }
-    }
-
-    private func resetDrag() {
-        var transaction = Transaction()
-        transaction.disablesAnimations = true
-        withTransaction(transaction) { artworkDrag = 0 }
     }
 
     private var hasNext: Bool {
@@ -279,12 +407,10 @@ struct FullScreenAudioPlayerView: View {
 
     // MARK: - Фон
 
-    /// Фон получает точный размер кадра и обрезается: размытая картинка —
-    /// greedy-вью и иначе навязывает ZStack свой натуральный размер.
     private func backdrop(width: CGFloat, height: CGFloat) -> some View {
         ZStack {
             Color.black
-            if let artwork {
+            if let artwork, engine.currentItem != nil {
                 Image(uiImage: artwork)
                     .resizable()
                     .scaledToFill()
@@ -294,7 +420,7 @@ struct FullScreenAudioPlayerView: View {
                     .saturation(1.4)
                     .opacity(0.55)
             }
-            if palette.count == 3 {
+            if palette.count == 3, engine.currentItem != nil {
                 MeshGradient(
                     width: 2, height: 2,
                     points: [
@@ -308,11 +434,24 @@ struct FullScreenAudioPlayerView: View {
                 )
                 .frame(width: width, height: height)
                 .clipped()
-                .opacity(0.42)
+                .opacity(0.45)
+            } else if engine.radioNowPlaying != nil {
+                LinearGradient(
+                    colors: [
+                        Color(red: 0.24, green: 0.12, blue: 0.48),
+                        Color(red: 0.08, green: 0.16, blue: 0.36),
+                        Color.black
+                    ],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+                .frame(width: width, height: height)
             }
+            Color.black.opacity(0.22)
         }
         .frame(width: width, height: height)
         .clipped()
+        .ignoresSafeArea()
     }
 
     private func color(_ rgb: ArtworkPalette.RGB) -> Color {
@@ -324,7 +463,7 @@ struct FullScreenAudioPlayerView: View {
     private func loadArtwork() async {
         artwork = nil
         palette = []
-        guard let fileName = currentItem?.artworkFileName,
+        guard let fileName = engine.currentItem?.artworkFileName,
               let cgImage = await ArtworkCacheService.shared.loadImage(fileName: fileName) else { return }
         let colors = await Task.detached(priority: .utility) {
             ArtworkPalette.extract(from: cgImage)

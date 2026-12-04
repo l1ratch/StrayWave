@@ -88,11 +88,22 @@ final class MediaPlayerEngine {
         playItems([item], startAt: 0)
     }
 
-    func playPlaylist(_ playlist: Playlist) {
+    func playPlaylist(_ playlist: Playlist, shuffled: Bool = false) {
         guard let container = modelContainer else { return }
         let context = ModelContext(container)
         let items = queueItemsByIDs(playlist.itemIDs, context: context)
-        playItems(items, startAt: 0)
+        guard !items.isEmpty else { return }
+        onBeforeLibraryPlay?()
+        for item in items { knownItems[item.id] = item }
+        if shuffled {
+            var rng = SplitMix64(seed: UInt64.random(in: .min ... .max))
+            let randomStart = items.randomElement(using: &rng) ?? items[0]
+            queueLogic.replaceQueue(items.map(\.id), currentID: randomStart.id)
+            queueLogic.setShuffled(true, rng: &rng)
+            rebuildPlayer(autoplay: true, resume: false)
+        } else {
+            playItems(items, startAt: 0)
+        }
     }
 
     // MARK: - Транспорт

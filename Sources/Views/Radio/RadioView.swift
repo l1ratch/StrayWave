@@ -130,7 +130,7 @@ struct RadioView: View {
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 8)
-            .background(.thinMaterial, in: Capsule())
+            .glassEffect(.regular.interactive(), in: Capsule())
         }
     }
 

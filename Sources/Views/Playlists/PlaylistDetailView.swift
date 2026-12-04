@@ -69,23 +69,21 @@ struct PlaylistDetailView: View {
         .navigationTitle(playlist.name)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    PlaylistDeleteButton(playlist: playlist) { dismiss() }
-                } label: {
-                    Image(systemName: "ellipsis")
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showEdit = true
-                } label: {
-                    Image(systemName: "pencil")
-                }
-            }
             if !items.isEmpty {
                 ToolbarItem(placement: .topBarTrailing) {
                     EditButton()
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    Button {
+                        showEdit = true
+                    } label: {
+                        Label("Изменить название и обложку", systemImage: "pencil")
+                    }
+                    PlaylistDeleteButton(playlist: playlist) { dismiss() }
+                } label: {
+                    Image(systemName: "ellipsis")
                 }
             }
         }
@@ -140,12 +138,14 @@ private struct PlaylistHeader: View {
                 .disabled(items.isEmpty)
 
                 Button {
-                    if let first = items.first { engine.playNext(first) }
+                    engine.playPlaylist(playlist, shuffled: true)
                 } label: {
-                    Image(systemName: "shuffle")
-                        .font(.body.weight(.medium))
-                        .padding(10)
-                        .background(.regularMaterial, in: Circle())
+                    Label("Перемешать", systemImage: "shuffle")
+                        .font(.headline)
+                        .foregroundStyle(Color.primary)
+                        .padding(.horizontal, 18)
+                        .padding(.vertical, 10)
+                        .background(.regularMaterial, in: Capsule())
                 }
                 .buttonStyle(.plain)
                 .disabled(items.isEmpty)
@@ -154,9 +154,9 @@ private struct PlaylistHeader: View {
     }
 
     private var subtitle: String {
-        let unit = playlist.kind == .video ? "видео" : "треков"
+        let countPart = RussianPlural.count(items.count, kind: playlist.kind)
         let total = items.reduce(TimeInterval(0)) { $0 + $1.duration }
         let durationPart = total > 0 ? " · \(TimeFormatting.string(total))" : ""
-        return "\(items.count) \(unit)\(durationPart)"
+        return "\(countPart)\(durationPart)"
     }
 }

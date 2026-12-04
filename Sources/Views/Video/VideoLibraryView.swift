@@ -18,25 +18,39 @@ struct VideoLibraryView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 0) {
-                    header
-                    if items.isEmpty {
-                        ContentUnavailableView {
-                            Label("Видео пока нет", systemImage: "film")
-                        } description: {
-                            Text("Скопируйте mp4/mov/m4v в папку StrayWave в «Файлах» или добавьте кнопкой «+» — они появятся здесь автоматически.")
+            Group {
+                if items.isEmpty {
+                    ContentUnavailableView {
+                        Label("Видео пока нет", systemImage: "film")
+                    } description: {
+                        Text("Скопируйте mp4/mov/m4v в папку StrayWave в «Файлах» или добавьте кнопкой «+» — они появятся здесь автоматически.")
+                    } actions: {
+                        Button {
+                            FilePickerPresenter.present { urls in
+                                Task { await app.importer.importFromFiles(urls: urls) }
+                            }
+                        } label: {
+                            Text("Добавить из «Файлов»…")
                         }
-                        .padding(.top, 60)
-                    } else {
-                        rows
+                        .buttonStyle(.borderedProminent)
                     }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    ScrollView {
+                        rows
+                            .padding(.top, Spacing.xSmall)
+                    }
+                    .scrollIndicators(.hidden)
+                    .refreshable { await app.rescanLibrary() }
                 }
             }
-            .scrollIndicators(.hidden)
-            // См. MusicLibraryView: навбар скрыт, заголовок и «+» — в одной
-            // строке внутри контента.
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("Видео")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    addMenu
+                }
+            }
             .navigationDestination(for: VideoRoute.self) { route in
                 switch route {
                 case .all: VideoAllPage()
@@ -53,34 +67,24 @@ struct VideoLibraryView: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Видео")
-                .font(.system(size: 32, weight: .bold))
-            Spacer()
-            Menu {
-                Button {
-                    FilePickerPresenter.present { urls in
-                        Task { await app.importer.importFromFiles(urls: urls) }
-                    }
-                } label: {
-                    Label("Добавить из «Файлов»…", systemImage: "folder")
-                }
-                Button {
-                    showCreatePlaylist = true
-                } label: {
-                    Label("Новый плейлист", systemImage: "music.note.list")
+    private var addMenu: some View {
+        Menu {
+            Button {
+                FilePickerPresenter.present { urls in
+                    Task { await app.importer.importFromFiles(urls: urls) }
                 }
             } label: {
-                Image(systemName: "plus")
-                    .font(.title3.weight(.medium))
-                    .frame(width: 36, height: 36)
-                    .background(.thinMaterial, in: Circle())
+                Label("Добавить из «Файлов»…", systemImage: "folder")
             }
+            Button {
+                showCreatePlaylist = true
+            } label: {
+                Label("Новый плейлист", systemImage: "music.note.list")
+            }
+        } label: {
+            Image(systemName: "plus")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 6)
-        .padding(.bottom, 12)
+        .accessibilityLabel("Добавить")
     }
 
     private var rows: some View {
@@ -104,19 +108,22 @@ struct VideoLibraryView: View {
 
     private func categoryRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 16) {
+            HStack(spacing: Spacing.medium) {
                 Image(systemName: icon)
-                    .font(.system(size: 20))
-                    .frame(width: 36, alignment: .leading)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.tint)
+                    .frame(width: 34, height: 34)
+                    .background(.thinMaterial, in: Circle())
                 Text(title)
-                    .font(.body)
-                Spacer()
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: Spacing.xSmall)
                 Image(systemName: "chevron.right")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 13)
+            .padding(.horizontal, Spacing.mediumLarge)
+            .padding(.vertical, Spacing.small)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -124,6 +131,6 @@ struct VideoLibraryView: View {
 
     private var divider: some View {
         Divider()
-            .padding(.leading, 72)
+            .padding(.leading, Spacing.mediumLarge + 34 + Spacing.medium)
     }
 }

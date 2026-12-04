@@ -126,7 +126,7 @@ struct PlaylistStrip: View {
                                         .font(.subheadline.weight(.medium))
                                         .lineLimit(1)
                                         .frame(width: 150, alignment: .leading)
-                                    Text("\(playlist.itemIDs.count) \(kind == .video ? "видео" : "треков")")
+                                    Text(RussianPlural.count(playlist.itemIDs.count, kind: kind))
                                         .font(.caption)
                                         .foregroundStyle(.secondary)
                                         .frame(width: 150, alignment: .leading)

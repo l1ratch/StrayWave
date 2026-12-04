@@ -9,6 +9,9 @@ final class NowPlayingBridge: NSObject {
     private let center = MPRemoteCommandCenter.shared()
     private let infoCenter = MPNowPlayingInfoCenter.default()
 
+    private var cachedArtworkFileName: String?
+    private var cachedArtwork: MPMediaItemArtwork?
+
     override init() {
         super.init()
     }
@@ -25,6 +28,8 @@ final class NowPlayingBridge: NSObject {
     func update() {
         guard let engine else { return }
         guard let item = engine.currentItem else {
+            cachedArtworkFileName = nil
+            cachedArtwork = nil
             // Радио: тот же плеер, но MediaItem отсутствует — публикуем станцию.
             if let radio = engine.radioNowPlaying {
                 // Live-стрим публикуется БЕЗ duration + с флагом IsLiveStream:
@@ -35,6 +40,15 @@ final class NowPlayingBridge: NSObject {
                     MPNowPlayingInfoPropertyIsLiveStream: true,
                     MPNowPlayingInfoPropertyPlaybackRate: engine.isPlaying ? 1.0 : 0.0
                 ]
+                center.playCommand.isEnabled = true
+                center.pauseCommand.isEnabled = true
+                center.togglePlayPauseCommand.isEnabled = true
+                center.nextTrackCommand.isEnabled = false
+                center.previousTrackCommand.isEnabled = false
+                center.changePlaybackPositionCommand.isEnabled = false
+                center.skipForwardCommand.isEnabled = false
+                center.skipBackwardCommand.isEnabled = false
+                center.likeCommand.isEnabled = false
                 center.likeCommand.isActive = false
             } else {
                 infoCenter.nowPlayingInfo = nil
@@ -58,21 +72,25 @@ final class NowPlayingBridge: NSObject {
         center.changePlaybackPositionCommand.isEnabled = true
         center.skipForwardCommand.isEnabled = engine.supportsSkipCommands
         center.skipBackwardCommand.isEnabled = engine.supportsSkipCommands
+        center.likeCommand.isEnabled = true
 
-        // Обложка на локскрине: eager-инициализатор MPMediaItemArtwork(image:),
-        // картинка фиксируется здесь, на главном потоке. Именно ленивый
-        // requestHandler (старый boundsSize:{...}) MediaPlayer вызывал на своём
-        // потоке и это давало SIGTRAP — теперь его нет.
-        if let fileName = item.artworkFileName, let image = eagerArtwork(fileName: fileName) {
-            info[MPMediaItemPropertyArtwork] = image
-            DebugLog.shared.add("🖼 nowPlaying: artwork (eager) применён")
+        // Обложка на локскрине: кэшируем по имени файла, чтобы не
+        // перерисовывать JPEG на главном потоке каждые 5 секунд.
+        if let fileName = item.artworkFileName {
+            if cachedArtworkFileName != fileName {
+                cachedArtworkFileName = fileName
+                cachedArtwork = eagerArtwork(fileName: fileName)
+            }
+            if let cachedArtwork {
+                info[MPMediaItemPropertyArtwork] = cachedArtwork
+            }
+        } else {
+            cachedArtworkFileName = nil
+            cachedArtwork = nil
         }
-        // Кнопка like на локскрине — это MPFeedbackCommand (likeCommand),
-        // а НЕ ratingCommand (тот только про maximum/minimum rating).
-        // Состояние звезды синхронизируется при каждой публикации.
+
         center.likeCommand.isActive = item.isFavorite
         infoCenter.nowPlayingInfo = info
-        DebugLog.shared.add("🖼 nowPlaying: nowPlayingInfo применён")
     }
 
     /// Обложка для локскрина: синхронно с главного потока, ≤600 px, opaque RGB.

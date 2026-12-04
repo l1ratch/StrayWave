@@ -42,6 +42,5 @@ struct PlayerScrubberView: View {
             .foregroundStyle(.white.opacity(0.55))
         }
         .sensoryFeedback(.selection, trigger: Int(position / 10))
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.15), value: position)
     }
 }

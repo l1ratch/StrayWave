@@ -1,15 +1,14 @@
 import SwiftUI
 
-/// Мини-плеер в `.tabViewBottomAccessory`.
-///
-/// • Трек: обложка, название/исполнитель, play/pause, избранное. Свайп по
-///   текстовой части листает очередь, тап — раскрывает плеер.
-/// • Радио: карточка станции в том же слоте.
-/// • Пусто: карточка «Не воспроизводится» — аксессуар не прыгает по высоте.
+/// Мини-плеер в `.tabViewBottomAccessory` с адаптацией под `expanded` и `inline`
+/// (когда нижняя панель сворачивается при прокрутке).
 struct MiniPlayerAccessoryView: View {
     @Environment(MediaPlayerEngine.self) private var engine
+    @Environment(\.tabViewBottomAccessoryPlacement) private var placement
 
     let onExpand: () -> Void
+
+    private var isInline: Bool { placement == .inline }
 
     var body: some View {
         if let item = engine.currentItem {
@@ -40,27 +39,29 @@ struct MiniPlayerAccessoryView: View {
             } label: {
                 Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
                     .font(.title3)
-                    .frame(width: Size.minTouch, height: Size.minTouch)
+                    .frame(width: isInline ? 36 : Size.minTouch, height: Size.minTouch)
                     .contentShape(Rectangle())
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(engine.isPlaying ? "Пауза" : "Воспроизвести")
 
-            Button {
-                item.isFavorite.toggle()
-            } label: {
-                Image(systemName: item.isFavorite ? "heart.fill" : "heart")
-                    .font(.title3)
-                    .foregroundStyle(item.isFavorite ? AnyShapeStyle(.pink) : AnyShapeStyle(.secondary))
-                    .frame(width: Size.minTouch, height: Size.minTouch)
-                    .contentShape(Rectangle())
+            if !isInline {
+                Button {
+                    item.isFavorite.toggle()
+                } label: {
+                    Image(systemName: item.isFavorite ? "heart.fill" : "heart")
+                        .font(.title3)
+                        .foregroundStyle(item.isFavorite ? AnyShapeStyle(.pink) : AnyShapeStyle(.secondary))
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel(item.isFavorite ? "Убрать из избранного" : "В избранное")
+                .sensoryFeedback(.selection, trigger: item.isFavorite)
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel(item.isFavorite ? "Убрать из избранного" : "В избранное")
-            .sensoryFeedback(.selection, trigger: item.isFavorite)
         }
-        .padding(.horizontal, Spacing.small)
+        .padding(.horizontal, isInline ? Spacing.xSmall : Spacing.small)
         .padding(.vertical, Spacing.xxSmall)
     }
 
@@ -69,7 +70,7 @@ struct MiniPlayerAccessoryView: View {
     private func radioCard(_ radio: MediaPlayerEngine.RadioNowPlaying) -> some View {
         HStack(spacing: Spacing.small) {
             ZStack {
-                Circle()
+                RoundedRectangle(cornerRadius: Radius.artworkRow, style: .continuous)
                     .fill(LinearGradient(colors: [.purple, .blue],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
                     .frame(width: Size.miniArtwork, height: Size.miniArtwork)
@@ -86,26 +87,28 @@ struct MiniPlayerAccessoryView: View {
             } label: {
                 Image(systemName: engine.isPlaying ? "pause.fill" : "play.fill")
                     .font(.title3)
-                    .frame(width: Size.minTouch, height: Size.minTouch)
+                    .frame(width: isInline ? 36 : Size.minTouch, height: Size.minTouch)
                     .contentShape(Rectangle())
                     .contentTransition(.symbolEffect(.replace))
             }
             .buttonStyle(PressableStyle())
             .accessibilityLabel(engine.isPlaying ? "Пауза" : "Воспроизвести")
 
-            Button {
-                RadioService.shared.stop()
-            } label: {
-                Image(systemName: "stop.fill")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: Size.minTouch, height: Size.minTouch)
-                    .contentShape(Rectangle())
+            if !isInline {
+                Button {
+                    RadioService.shared.stop()
+                } label: {
+                    Image(systemName: "stop.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .frame(width: Size.minTouch, height: Size.minTouch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(PressableStyle())
+                .accessibilityLabel("Остановить радио")
             }
-            .buttonStyle(PressableStyle())
-            .accessibilityLabel("Остановить радио")
         }
-        .padding(.horizontal, Spacing.small)
+        .padding(.horizontal, isInline ? Spacing.xSmall : Spacing.small)
         .padding(.vertical, Spacing.xxSmall)
     }
 
@@ -123,26 +126,13 @@ struct MiniPlayerAccessoryView: View {
                 )
                 .accessibilityHidden(true)
 
-            VStack(alignment: .leading, spacing: 1) {
-                Text("Не воспроизводится")
-                    .font(.subheadline.weight(.medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Text("StrayWave")
-                    .font(.caption)
-                    .foregroundStyle(.tertiary)
-                    .lineLimit(1)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            Image(systemName: "play.fill")
-                .font(.title3)
-                .foregroundStyle(.quinary)
-            Image(systemName: "heart")
-                .font(.title3)
-                .foregroundStyle(.quinary)
+            Text("Не воспроизводится")
+                .font(.subheadline.weight(.medium))
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(.horizontal, Spacing.small)
+        .padding(.horizontal, isInline ? Spacing.xSmall : Spacing.small)
         .padding(.vertical, Spacing.xxSmall)
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
@@ -161,10 +151,12 @@ struct MiniPlayerAccessoryView: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .lineLimit(1)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+            if !isInline {
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

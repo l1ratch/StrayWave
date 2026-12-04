@@ -3,14 +3,27 @@ import SwiftData
 import CoreSpotlight
 import UIKit
 
-/// Ориентация объявлена и в Info.plist, и здесь через
-/// UIApplicationDelegateAdaptor: оба уровня согласованы и задают портрет.
+/// По умолчанию приложение держит портрет, но при полноэкранном видео
+/// разрешаем альбомную ориентацию (и возвращаем портрет при закрытии).
+@MainActor
 final class AppDelegate: NSObject, UIApplicationDelegate {
+    static var allowLandscape = false {
+        didSet {
+            guard oldValue != allowLandscape,
+                  let scene = UIApplication.shared.connectedScenes
+                    .compactMap({ $0 as? UIWindowScene }).first else { return }
+            scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            if !allowLandscape {
+                scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait))
+            }
+        }
+    }
+
     func application(
         _ application: UIApplication,
         supportedInterfaceOrientationsFor window: UIWindow?
     ) -> UIInterfaceOrientationMask {
-        .portrait
+        Self.allowLandscape ? .allButUpsideDown : .portrait
     }
 }
 

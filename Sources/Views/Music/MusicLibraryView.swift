@@ -30,19 +30,21 @@ struct MusicLibraryView: View {
                     emptyState
                 } else {
                     ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            header
-                            rows
-                        }
+                        rows
+                            .padding(.top, Spacing.xSmall)
                     }
                     .scrollIndicators(.hidden)
                     // Пул-ту-рефреш: ручной перескан папки.
                     .refreshable { await app.rescanLibrary() }
                 }
             }
-            // Навбар скрыт, как в медиатеке Apple Music: крупный заголовок и
-            // кнопка «+» живут в одной строке внутри контента.
-            .toolbar(.hidden, for: .navigationBar)
+            .navigationTitle("Музыка")
+            .navigationBarTitleDisplayMode(.large)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    addMenu
+                }
+            }
             .navigationDestination(for: MusicRoute.self) { route in
                 switch route {
                 case .songs: SongsPage(kind: .audio)
@@ -63,61 +65,43 @@ struct MusicLibraryView: View {
         }
     }
 
-    /// Пустое состояние: заголовок сверху, по центру — пояснение и действие.
+    /// Пустое состояние: по центру — пояснение и действие.
     private var emptyState: some View {
-        VStack(spacing: 0) {
-            header
-            Spacer(minLength: 0)
-            ContentUnavailableView {
-                Label("Музыки пока нет", systemImage: "music.note")
-            } description: {
-                Text("Скопируйте файлы в папку StrayWave в приложении «Файлы» или добавьте их из хранилища.")
-            } actions: {
-                Button {
-                    FilePickerPresenter.present { urls in
-                        Task { await app.importer.importFromFiles(urls: urls) }
-                    }
-                } label: {
-                    Text("Добавить из «Файлов»…")
+        ContentUnavailableView {
+            Label("Музыки пока нет", systemImage: "music.note")
+        } description: {
+            Text("Скопируйте файлы в папку StrayWave в приложении «Файлы» или добавьте их из хранилища.")
+        } actions: {
+            Button {
+                FilePickerPresenter.present { urls in
+                    Task { await app.importer.importFromFiles(urls: urls) }
                 }
-                .buttonStyle(.borderedProminent)
+            } label: {
+                Text("Добавить из «Файлов»…")
             }
-            Spacer(minLength: 0)
+            .buttonStyle(.borderedProminent)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("Музыка")
-                .font(.system(size: 32, weight: .bold))
-                .accessibilityAddTraits(.isHeader)
-            Spacer()
-            Menu {
-                Button {
-                    FilePickerPresenter.present { urls in
-                        Task { await app.importer.importFromFiles(urls: urls) }
-                    }
-                } label: {
-                    Label("Добавить из «Файлов»…", systemImage: "folder")
-                }
-                Button {
-                    showCreatePlaylist = true
-                } label: {
-                    Label("Новый плейлист", systemImage: "music.note.list")
+    private var addMenu: some View {
+        Menu {
+            Button {
+                FilePickerPresenter.present { urls in
+                    Task { await app.importer.importFromFiles(urls: urls) }
                 }
             } label: {
-                Image(systemName: "plus")
-                    .font(.title3.weight(.medium))
-                    .frame(width: Size.minTouch, height: Size.minTouch)
-                    .background(.thinMaterial, in: Circle())
-                    .contentShape(Circle())
+                Label("Добавить из «Файлов»…", systemImage: "folder")
             }
-            .accessibilityLabel("Добавить")
+            Button {
+                showCreatePlaylist = true
+            } label: {
+                Label("Новый плейлист", systemImage: "music.note.list")
+            }
+        } label: {
+            Image(systemName: "plus")
         }
-        .padding(.horizontal, Spacing.mediumLarge)
-        .padding(.top, Spacing.xxSmall)
-        .padding(.bottom, Spacing.small)
+        .accessibilityLabel("Добавить")
     }
 
     private var rows: some View {

@@ -17,7 +17,7 @@ struct SearchLibraryView: View {
     private var results: [MediaItem] {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
-            return items.sorted { $0.dateAdded > $1.dateAdded }
+            return Array(items.sorted { $0.dateAdded > $1.dateAdded }.prefix(15))
         }
         return items.filter {
             $0.title.localizedCaseInsensitiveContains(trimmed)
@@ -54,7 +54,7 @@ struct SearchLibraryView: View {
                                     .accessibilityLabel("\(item.title), \(item.displayArtist)")
                             }
                         } header: {
-                            if !query.isEmpty { Text("Треки") }
+                            Text(query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? "Недавние" : "Медиатека")
                         }
                     }
                     // Радио тоже ищется — по названию, жанру, региону.

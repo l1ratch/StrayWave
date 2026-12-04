@@ -61,23 +61,10 @@ struct SettingsRootView: View {
 
                 Section("Приложение") {
                     NavigationLink {
-                        DebugLogView()
-                    } label: {
-                        Label("Журнал диагностики", systemImage: "doc.text.magnifyingglass")
-                    }
-                    NavigationLink {
                         AboutPage()
                     } label: {
                         Label("О программе", systemImage: "info.circle")
                     }
-                }
-
-                Section {
-                    Text("Стеклянные элементы подчиняются системной настройке «Уменьшить прозрачность» (Настройки → Специальные возможности).")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } header: {
-                    Text("Оформление")
                 }
             }
             .listStyle(.insetGrouped)
@@ -126,18 +113,15 @@ struct ProfileView: View {
                 .padding(.vertical, 4)
             }
 
-            Section("Статистика приложения") {
-                LabeledContent("Файлов в библиотеке", value: "\(items.count)")
-                LabeledContent("Локальных копий", value: "\(items.filter { $0.storageType == .localDocuments }.count)")
-                LabeledContent("Ссылок (bookmark)", value: "\(items.filter { $0.storageType == .securityBookmark }.count)")
-                LabeledContent("Размер медиатеки", value: SettingsRootView.byteString(items.reduce(Int64(0)) { $0 + $1.fileSize }))
+            Section("Медиатека") {
+                LabeledContent("Файлов", value: "\(items.count)")
+                LabeledContent("Плейлистов", value: "\(playlists.count)")
+                LabeledContent("Избранное", value: "\(items.filter(\.isFavorite).count)")
+                LabeledContent("Размер", value: SettingsRootView.byteString(items.reduce(Int64(0)) { $0 + $1.fileSize }))
             }
 
-            Section("Моё прослушивание") {
-                LabeledContent("Всего запусков", value: "\(totalPlays)")
+            Section("Прослушивание") {
                 LabeledContent("Отслушано времени", value: TimeFormatting.string(listenedSeconds))
-                LabeledContent("Избранное", value: "\(items.filter(\.isFavorite).count)")
-                LabeledContent("Плейлистов", value: "\(playlists.count)")
             }
         }
         .listStyle(.insetGrouped)
@@ -150,6 +134,8 @@ struct ProfileView: View {
 // MARK: - О программе
 
 struct AboutPage: View {
+    @State private var showDebugLog = false
+
     private var version: String {
         Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "dev"
     }
@@ -161,14 +147,15 @@ struct AboutPage: View {
         List {
             Section("StrayWave") {
                 LabeledContent("Версия", value: version)
+                    .contentShape(Rectangle())
+                    .onLongPressGesture { showDebugLog = true }
                 LabeledContent("Сборка", value: build)
             }
 
-            Section("Как это работает") {
-                Text("Медиаплеер на AVFoundation и SwiftData. Ноль сторонних зависимостей, всё работает полностью офлайн — сеть нужна только вкладке «Радио».")
+            Section("Импорт файлов") {
+                Text("Добавляйте музыку и видео через «Поделиться» из любого приложения, кнопку «+» на вкладках или папку StrayWave в приложении «Файлы».")
                     .font(.callout)
-                Text("Файлы можно добавлять тремя способами: «Поделиться» из любого приложения, кнопка «+» на вкладках, папка StrayWave в приложении «Файлы».")
-                    .font(.callout)
+                    .foregroundStyle(.secondary)
             }
 
             Section("Связь") {
@@ -184,6 +171,9 @@ struct AboutPage: View {
         .scrollIndicators(.hidden)
         .navigationTitle("О программе")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationDestination(isPresented: $showDebugLog) {
+            DebugLogView()
+        }
         .safeAreaInset(edge: .bottom) {
             VStack(spacing: 2) {
                 Text("© 2025 l1ratch")

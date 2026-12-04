@@ -151,7 +151,7 @@ struct PlaylistGrid: View {
                         Text(playlist.name)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
-                        Text("\(playlist.itemIDs.count) \(kind == .video ? "видео" : "треков")")
+                        Text(RussianPlural.count(playlist.itemIDs.count, kind: kind))
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }

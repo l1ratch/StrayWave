@@ -30,12 +30,14 @@
 	<array>
 		<string>audio</string>
 	</array>
-	<!-- Портретная ориентация объявлена и здесь, и в AppDelegate
-	     (UIApplicationDelegateAdaptor) — оба уровня согласованы. -->
+	<!-- Портрет по умолчанию, альбомный режим разрешается только на время
+	     полноэкранного видеоплеера через AppDelegate.allowLandscape. -->
 	<key>UISupportedInterfaceOrientations</key>
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
+		<string>UIInterfaceOrientationLandscapeLeft</string>
+		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
 	<!-- Радио: пользователь может добавить СВОЙ поток на любом домене,
 	     в том числе http — узкий список исключений здесь невозможен. -->

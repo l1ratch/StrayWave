@@ -11,3 +11,6 @@ dist/
 # Package artifacts
 *.ipa
 *.dSYM.zip
+
+# Reference media
+_refs/

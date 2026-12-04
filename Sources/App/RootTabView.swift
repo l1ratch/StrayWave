@@ -27,22 +27,23 @@ struct RootTabView: View {
     @State private var lastNonSearchTab: AppTab = .music
     @State private var showFullPlayer = false
     @State private var showVideoPlayer = false
+    @Namespace private var playerNamespace
 
     var body: some View {
         @Bindable var importer = importer
 
         // Мини-плеер присутствует всегда: без трека — «Не воспроизводится»,
-        // с треком — живые данные.
+        // с треком или радио — живые данные.
         tabView
             .tabViewBottomAccessory {
                 MiniPlayerAccessoryView {
-                    // Видео раскрываем системным видеоплеером, аудио — своим.
                     if engine.currentItem?.kind == .video {
                         showVideoPlayer = true
-                    } else {
+                    } else if engine.currentItem != nil || engine.radioNowPlaying != nil {
                         showFullPlayer = true
                     }
                 }
+                .matchedTransitionSource(id: "miniPlayer", in: playerNamespace)
             }
         .onChange(of: selection) { old, new in
             if new == .search {
@@ -62,11 +63,15 @@ struct RootTabView: View {
             FullScreenAudioPlayerView()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+                .navigationTransition(.zoom(sourceID: "miniPlayer", in: playerNamespace))
         }
         // Видео: только системный AVPlayerViewController — со своим крестиком,
         // PiP, Live Text и скоростями. Своего оверлея больше не рисуем.
         .fullScreenCover(isPresented: $showVideoPlayer) {
             NativeVideoPlayerScreen()
+        }
+        .onChange(of: showVideoPlayer) { _, isPresented in
+            AppDelegate.allowLandscape = isPresented
         }
         // CI-скриншот: --player открывает раскрытый плеер сразу, чтобы
         // раннер мог снять его реальные пиксели (данные вместо догадок).
