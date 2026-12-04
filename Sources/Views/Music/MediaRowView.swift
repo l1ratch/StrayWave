@@ -4,21 +4,18 @@ import UIKit
 /// Обложка из кэша с плейсхолдером. Загрузка — фоновая, через ArtworkCacheService.
 struct ArtworkImage: View {
     let item: MediaItem
-    /// nil — размер берётся из خارجية геометрии (полноэкранный плеер).
-    var size: CGFloat? = 44
-    var cornerRadius: CGFloat = 6
-    /// Для широких видео-превью размер берётся из геометрии снаружи.
+    /// nil — размер берётся из внешней геометрии (полноэкранный плеер).
+    var size: CGFloat? = Size.rowArtwork
+    var cornerRadius: CGFloat = Radius.artworkRow
+    /// Для широких видео-превью соотношение задаётся снаружи.
     var aspectRatio: CGFloat?
 
     @State private var image: UIImage?
 
     var body: some View {
-        // КЛЮЧЕВОЕ: при size == nil НЕ применяем aspectRatio(nil) — с nil-
-        // аспектом SwiftUI берёт внутренний аспект контента (у плейсхолдера
-        // — пропорции SF-глифа!) и сжимает вью до них вместо заполнения
-        // фрейма. Это и был «растянутый/уезжающий» блок в плеере при
-        // корректном side=314 (самоотчёт журнала). Fill-режим: растянуться
-        // на весь предложенный фрейм и обрезаться.
+        // При size == nil НЕ применяем aspectRatio(nil): с nil-аспектом
+        // SwiftUI берёт внутренний аспект контента (у плейсхолдера —
+        // пропорции SF-глифа) и сжимает вью вместо заполнения фрейма.
         Group {
             if size == nil && aspectRatio == nil {
                 content
@@ -58,18 +55,30 @@ struct ArtworkImage: View {
                     .scaledToFill()
             }
         } else {
-            ZStack {
-                LinearGradient(
-                    colors: item.kind == .video
-                        ? [Color.indigo.opacity(0.5), Color.purple.opacity(0.35)]
-                        : [Color.blue.opacity(0.45), Color.teal.opacity(0.3)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing
-                )
-                Image(systemName: item.kind == .video ? "film" : "music.note")
-                    .font(.system(size: max(12, (size ?? 80) * 0.35)))
-                    .foregroundStyle(.white.opacity(0.85))
-            }
+            ArtworkPlaceholder(kind: item.kind, size: size)
         }
+    }
+}
+
+/// Плейсхолдер без обложки: мягкий градиент и символ типа контента.
+struct ArtworkPlaceholder: View {
+    let kind: MediaKind
+    var size: CGFloat?
+
+    var body: some View {
+        ZStack {
+            LinearGradient(
+                colors: kind == .video
+                    ? [Color.indigo.opacity(0.5), Color.purple.opacity(0.35)]
+                    : [Color.blue.opacity(0.45), Color.teal.opacity(0.3)],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            Image(systemName: kind == .video ? "film" : "music.note")
+                .font(.system(size: max(12, (size ?? 80) * 0.34)))
+                .foregroundStyle(.white.opacity(0.85))
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -119,28 +128,47 @@ enum MediaSortOrder: String, CaseIterable, Identifiable {
     }
 }
 
-/// Строка медиафайла в списках.
+/// Строка медиафайла в списках: обложка, название, исполнитель, длительность.
+/// Текущий трек подсвечивается акцентом и значком воспроизведения.
 struct MediaRowView: View {
     let item: MediaItem
     var showsStorageBadge = true
 
+    @Environment(MediaPlayerEngine.self) private var engine
+
+    private var isCurrent: Bool { engine.currentItem?.id == item.id }
+
     var body: some View {
-        HStack(spacing: 12) {
-            ArtworkImage(item: item, size: 48, cornerRadius: 8)
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
+        HStack(spacing: Spacing.small) {
+            ArtworkImage(item: item, size: Size.rowArtwork, cornerRadius: Radius.artworkRow)
+                .overlay(alignment: .bottomTrailing) {
+                    if isCurrent {
+                        Image(systemName: engine.isPlaying ? "waveform" : "pause.fill")
+                            .font(.system(size: 9, weight: .bold))
+                            .foregroundStyle(.white)
+                            .padding(3)
+                            .background(.black.opacity(0.55), in: Circle())
+                            .padding(3)
+                    }
+                }
+
+            VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: Spacing.xxSmall) {
                     Text(item.title)
-                        .font(.body)
+                        .font(.body.weight(isCurrent ? .semibold : .regular))
+                        .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                         .lineLimit(1)
                     if showsStorageBadge, item.storageType == .securityBookmark {
                         Image(systemName: "link")
                             .font(.caption2)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(.tertiary)
+                            .accessibilityHidden(true)
                     }
                     if item.isFavorite {
                         Image(systemName: "heart.fill")
                             .font(.caption2)
                             .foregroundStyle(.pink)
+                            .accessibilityHidden(true)
                     }
                 }
                 Text(item.displayArtist)
@@ -148,14 +176,25 @@ struct MediaRowView: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
-            Spacer(minLength: 8)
+
+            Spacer(minLength: Spacing.xSmall)
+
             Text(TimeFormatting.string(item.duration))
                 .font(.subheadline.monospacedDigit())
                 .foregroundStyle(.secondary)
         }
         .contentShape(Rectangle())
-        // Стабильная высота строки: без неё индикатор прокрутки «прыгает»,
-        // когда подгружаются обложки.
-        .frame(minHeight: 52)
+        // Стабильная высота строки: без неё индикатор прокрутки «прыгает».
+        .frame(minHeight: 56)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(accessibilityDescription)
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private var accessibilityDescription: String {
+        var parts = [item.title, item.displayArtist]
+        if item.isFavorite { parts.append("избранное") }
+        if isCurrent { parts.append(engine.isPlaying ? "играет" : "на паузе") }
+        return parts.joined(separator: ", ")
     }
 }
