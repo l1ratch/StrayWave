@@ -64,17 +64,21 @@ struct FullScreenAudioPlayerView: View {
     // MARK: - Content
 
     private func playerContent(item: MediaItem, size: CGSize) -> some View {
-        let side = artworkSide(in: size)
+        // Высота дока действий (капсула + отступы): из неё считаем и
+        // доступную высоту под обложку, и центрирование середины.
+        let dockHeight: CGFloat = 76
+        let middleHeight = max(0, size.height - dockHeight)
+        let side = artworkSide(in: CGSize(width: size.width, height: middleHeight))
 
-        // Двухуровневая композиция: прокручиваемая середина (обложка ·
-        // заголовок · перемотка · транспорт) + ЗАКРЕПЛЁННЫЙ док действий
-        // внизу. Раньше панель была в потоке скролла и под ней оставалось
-        // пустое поле.
+        // Двухуровневая композиция: прокручиваемая СЕРЕДИНА, отцентрованная
+        // по доступной высоте (Spacer'ы внутри minHeight), и закреплённый
+        // док действий внизу. Пустого поля под транспортом больше нет.
         return VStack(spacing: 0) {
             ScrollView(.vertical) {
                 VStack(spacing: 0) {
+                    Spacer(minLength: Spacing.medium)
+
                     artworkBlock(item: item, side: side)
-                        .padding(.top, Spacing.medium)
                         .padding(.bottom, Spacing.large)
 
                     titleBlock(item: item)
@@ -93,14 +97,17 @@ struct FullScreenAudioPlayerView: View {
                         onNext: { engine.next() },
                         onCycleRepeat: { engine.cycleRepeatMode() }
                     )
-                    .padding(.bottom, Spacing.large)
+
+                    Spacer(minLength: Spacing.large)
                 }
                 .padding(.horizontal, Spacing.large)
                 .frame(maxWidth: .infinity)
+                .frame(minHeight: middleHeight)
                 .contentShape(Rectangle())
                 .simultaneousGesture(horizontalSwipe)
             }
             .scrollIndicators(.hidden)
+            .frame(height: middleHeight)
 
             PlayerActionBarView(
                 isFavorite: item.isFavorite,
