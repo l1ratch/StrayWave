@@ -7,10 +7,10 @@
       "name": "StrayWave",
       "bundleIdentifier": "com.l1ratch.StrayWave",
       "developerName": "l1ratch",
-      "version": "1.0.54",
-      "versionDate": "2026-12-03T22:20:31Z",
-      "versionDescription": "preview build 54",
-      "size": 4559124,
+      "version": "1.0.55",
+      "versionDate": "2026-12-04T09:35:50Z",
+      "versionDescription": "preview build 55",
+      "size": 4577691,
       "downloadURL": "https://github.com/l1ratch/StrayWave/releases/download/preview/preview.ipa",
       "localizedDescription": "Оффлайн медиаплеер для iOS. Неподписанный IPA — GBox подпишет при установке вашим Ad-Hoc профилем."
     }
