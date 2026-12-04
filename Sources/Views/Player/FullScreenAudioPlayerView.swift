@@ -66,48 +66,54 @@ struct FullScreenAudioPlayerView: View {
     private func playerContent(item: MediaItem, size: CGSize) -> some View {
         let side = artworkSide(in: size)
 
-        return ScrollView(.vertical) {
-            VStack(spacing: 0) {
-                artworkBlock(item: item, side: side)
-                    .padding(.top, Spacing.medium)
+        // Двухуровневая композиция: прокручиваемая середина (обложка ·
+        // заголовок · перемотка · транспорт) + ЗАКРЕПЛЁННЫЙ док действий
+        // внизу. Раньше панель была в потоке скролла и под ней оставалось
+        // пустое поле.
+        return VStack(spacing: 0) {
+            ScrollView(.vertical) {
+                VStack(spacing: 0) {
+                    artworkBlock(item: item, side: side)
+                        .padding(.top, Spacing.medium)
+                        .padding(.bottom, Spacing.large)
+
+                    titleBlock(item: item)
+                        .padding(.bottom, Spacing.medium)
+
+                    scrubber(item: item)
+                        .padding(.bottom, Spacing.xSmall)
+
+                    PlayerTransportView(
+                        isPlaying: engine.isPlaying,
+                        isShuffled: engine.queueLogic.isShuffled,
+                        repeatMode: engine.queueLogic.repeatMode,
+                        onShuffle: { engine.toggleShuffle() },
+                        onPrevious: { engine.previous() },
+                        onTogglePlay: { engine.togglePlayPause() },
+                        onNext: { engine.next() },
+                        onCycleRepeat: { engine.cycleRepeatMode() }
+                    )
                     .padding(.bottom, Spacing.large)
-
-                titleBlock(item: item)
-                    .padding(.bottom, Spacing.medium)
-
-                scrubber(item: item)
-                    .padding(.bottom, Spacing.xSmall)
-
-                PlayerTransportView(
-                    isPlaying: engine.isPlaying,
-                    isShuffled: engine.queueLogic.isShuffled,
-                    repeatMode: engine.queueLogic.repeatMode,
-                    onShuffle: { engine.toggleShuffle() },
-                    onPrevious: { engine.previous() },
-                    onTogglePlay: { engine.togglePlayPause() },
-                    onNext: { engine.next() },
-                    onCycleRepeat: { engine.cycleRepeatMode() }
-                )
-                .padding(.bottom, Spacing.mediumLarge)
-
-                PlayerActionBarView(
-                    isFavorite: item.isFavorite,
-                    speed: engine.playbackSpeed,
-                    prioritizesVideoDevices: item.kind == .video,
-                    onQueue: { showQueue = true },
-                    onSpeed: { engine.setSpeed($0) },
-                    onFavorite: { item.isFavorite.toggle() },
-                    onInfo: { showInfo = true }
-                )
+                }
+                .padding(.horizontal, Spacing.large)
+                .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .simultaneousGesture(horizontalSwipe)
             }
+            .scrollIndicators(.hidden)
+
+            PlayerActionBarView(
+                isFavorite: item.isFavorite,
+                speed: engine.playbackSpeed,
+                prioritizesVideoDevices: item.kind == .video,
+                onQueue: { showQueue = true },
+                onSpeed: { engine.setSpeed($0) },
+                onFavorite: { item.isFavorite.toggle() },
+                onInfo: { showInfo = true }
+            )
             .padding(.horizontal, Spacing.large)
-            .padding(.bottom, Spacing.medium)
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-            // Горизонтальный свайп по всей области, включая заголовок.
-            .simultaneousGesture(horizontalSwipe)
+            .padding(.bottom, Spacing.small)
         }
-        .scrollIndicators(.hidden)
         .frame(width: size.width, height: size.height)
         .simultaneousGesture(dismissDrag)
     }

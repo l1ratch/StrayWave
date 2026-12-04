@@ -41,6 +41,8 @@ struct MusicLibraryView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            // Пул-ту-рефреш: ручной перескан папки (логика импорта/поиска).
+            .refreshable { await app.rescanLibrary() }
             // Навбар скрыт, как в медиатеке Apple Music: крупный заголовок и
             // кнопка «+» живут в одной строке внутри контента. Системные
             // слоты (principal/leading) не дают ни «от левого края + в одну
@@ -70,6 +72,7 @@ struct MusicLibraryView: View {
         HStack(alignment: .firstTextBaseline) {
             Text("Музыка")
                 .font(.system(size: 32, weight: .bold))
+                .accessibilityAddTraits(.isHeader)
             Spacer()
             Menu {
                 Button {
@@ -87,13 +90,15 @@ struct MusicLibraryView: View {
             } label: {
                 Image(systemName: "plus")
                     .font(.title3.weight(.medium))
-                    .frame(width: 36, height: 36)
+                    .frame(width: Size.minTouch, height: Size.minTouch)
                     .background(.thinMaterial, in: Circle())
+                    .contentShape(Circle())
             }
+            .accessibilityLabel("Добавить")
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 6)
-        .padding(.bottom, 12)
+        .padding(.horizontal, Spacing.mediumLarge)
+        .padding(.top, Spacing.xxSmall)
+        .padding(.bottom, Spacing.small)
     }
 
     private var rows: some View {
@@ -103,41 +108,51 @@ struct MusicLibraryView: View {
             categoryRow("Избранное", icon: "heart") { path.append(MusicRoute.favorites) }
 
             if !audioPlaylists.isEmpty {
-                Text("Плейлисты")
-                    .font(.title3.weight(.bold))
-                    .padding(.horizontal, 20)
-                    .padding(.top, 26)
-                    .padding(.bottom, 12)
+                sectionHeader("Плейлисты")
                 PlaylistGrid(kind: .audio)
-                    .padding(.horizontal, 20)
+                    .padding(.horizontal, Spacing.mediumLarge)
             }
         }
-        .padding(.bottom, 12)
+        .padding(.bottom, Spacing.medium)
     }
 
+    private func sectionHeader(_ title: String) -> some View {
+        Text(title)
+            .font(.title3.weight(.bold))
+            .padding(.horizontal, Spacing.mediumLarge)
+            .padding(.top, Spacing.xLarge)
+            .padding(.bottom, Spacing.small)
+    }
+
+    /// Строка категории: стеклянная иконка в круге, название, шеврон.
     private func categoryRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 16) {
+            HStack(spacing: Spacing.medium) {
                 Image(systemName: icon)
-                    .font(.system(size: 20))
-                    .frame(width: 36, alignment: .leading)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(.tint)
+                    .frame(width: 34, height: 34)
+                    .background(.thinMaterial, in: Circle())
                 Text(title)
-                    .font(.body)
-                Spacer()
+                    .font(.body.weight(.medium))
+                    .foregroundStyle(.primary)
+                Spacer(minLength: Spacing.xSmall)
                 Image(systemName: "chevron.right")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.tertiary)
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 13)
+            .padding(.horizontal, Spacing.mediumLarge)
+            .padding(.vertical, Spacing.small)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(.isButton)
     }
 
     private var divider: some View {
         Divider()
-            .padding(.leading, 72)
+            .padding(.leading, Spacing.mediumLarge + 34 + Spacing.medium)
     }
 }
 
