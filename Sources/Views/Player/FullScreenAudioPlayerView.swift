@@ -47,7 +47,10 @@ struct FullScreenAudioPlayerView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height)
         }
-        .task(id: engine.currentItem?.artworkFileName) { await loadArtwork() }
+        .task { await loadArtwork() }
+        .onChange(of: engine.currentItem?.id) { _, _ in
+            Task { await loadArtwork() }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: swipeTick)
         .sheet(isPresented: $showQueue) { QueueSheetView() }
         .sheet(isPresented: $showInfo) {
