@@ -32,18 +32,22 @@ struct RootTabView: View {
     var body: some View {
         @Bindable var importer = importer
 
-        // Мини-плеер присутствует всегда: без трека — «Не воспроизводится»,
-        // с треком или радио — живые данные.
+        // Не добавляем accessory в пустом состоянии. У системного Liquid Glass
+        // есть собственная рефракция содержимого под ним; пустая accessory
+        // оставляла на каждой вкладке лишнюю «стеклянную» полосу и заметные
+        // фантомы текста при прокрутке.
         tabView
             .tabViewBottomAccessory {
-                MiniPlayerAccessoryView {
-                    if engine.currentItem?.kind == .video {
-                        showVideoPlayer = true
-                    } else if engine.currentItem != nil || engine.radioNowPlaying != nil {
-                        showFullPlayer = true
+                if engine.currentItem != nil || engine.radioNowPlaying != nil {
+                    MiniPlayerAccessoryView {
+                        if engine.currentItem?.kind == .video {
+                            showVideoPlayer = true
+                        } else {
+                            showFullPlayer = true
+                        }
                     }
+                    .matchedTransitionSource(id: "miniPlayer", in: playerNamespace)
                 }
-                .matchedTransitionSource(id: "miniPlayer", in: playerNamespace)
             }
         .onChange(of: selection) { old, new in
             if new == .search {
@@ -63,6 +67,11 @@ struct RootTabView: View {
             FullScreenAudioPlayerView()
                 .presentationDetents([.large])
                 .presentationDragIndicator(.visible)
+                // Полный плеер всегда тёмный. Без явного фона SwiftUI берёт
+                // материал родительской вкладки; в светлой теме это давало
+                // белую полосу под плеером на краю large-sheet.
+                .presentationBackground(.black)
+                .preferredColorScheme(.dark)
                 .navigationTransition(.zoom(sourceID: "miniPlayer", in: playerNamespace))
         }
         // Видео: только системный AVPlayerViewController — со своим крестиком,
@@ -129,6 +138,9 @@ struct RootTabView: View {
                 SearchLibraryView()
             }
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // В паре с tabViewBottomAccessory режим .onScrollDown на iOS 26
+        // пересобирает стекло дока во время скролла и оставляет на нём
+        // дублированный фон/текст. Стабильный док ощущается нативнее, чем
+        // анимация с такими визуальными артефактами.
     }
 }
