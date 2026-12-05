@@ -61,12 +61,12 @@ struct RootTabView: View {
             guard selection == .search, app.searchQuery.isEmpty else { return }
             selection = lastNonSearchTab
         }
-        // Раскрытый плеер: sheet. Свайп вниз и так работает через системный
-        // drag indicator; дополнительная стрелка в плеере — дубль, убрана.
+        // Раскрытый плеер — системный sheet: свайп вниз работает нативно,
+        // а явная кнопка chevron.down в самом плеере даёт тот же сценарий.
         .sheet(isPresented: $showFullPlayer) {
             FullScreenAudioPlayerView()
                 .presentationDetents([.large])
-                .presentationDragIndicator(.visible)
+                .presentationDragIndicator(.hidden)
                 // Полный плеер всегда тёмный. Без явного фона SwiftUI берёт
                 // материал родительской вкладки; в светлой теме это давало
                 // белую полосу под плеером на краю large-sheet.
