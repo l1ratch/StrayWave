@@ -27,24 +27,23 @@ struct MusicLibraryView: View {
         NavigationStack(path: $path) {
             Group {
                 if items.isEmpty {
-                    emptyState
+                    VStack(spacing: 0) {
+                        AppPageHeader("Музыка") { addMenu }
+                        emptyState
+                    }
                 } else {
                     ScrollView {
-                        rows
-                            .padding(.top, Spacing.xSmall)
+                        VStack(spacing: 0) {
+                            AppPageHeader("Музыка") { addMenu }
+                            rows
+                        }
                     }
                     .scrollIndicators(.hidden)
                     // Пул-ту-рефреш: ручной перескан папки.
                     .refreshable { await app.rescanLibrary() }
                 }
             }
-            .navigationTitle("Музыка")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    addMenu
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: MusicRoute.self) { route in
                 switch route {
                 case .songs: SongsPage(kind: .audio)

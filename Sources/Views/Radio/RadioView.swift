@@ -24,7 +24,15 @@ struct RadioView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            VStack(spacing: 0) {
+                AppPageHeader("Радио") {
+                    Button { showAdd = true } label: {
+                        Image(systemName: "plus")
+                    }
+                    .accessibilityLabel("Добавить станцию")
+                }
+
+                List {
                 if let error = radio.lastError {
                     Label(error, systemImage: "exclamationmark.triangle.fill")
                         .foregroundStyle(.red)
@@ -62,20 +70,11 @@ struct RadioView: View {
                         }
                     }
                 }
-            }
-            .listStyle(.insetGrouped)
-            .scrollIndicators(.hidden)
-            .navigationTitle("Радио")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button {
-                        showAdd = true
-                    } label: {
-                        Image(systemName: "plus")
-                    }
                 }
+                .listStyle(.insetGrouped)
+                .scrollIndicators(.hidden)
             }
+            .toolbar(.hidden, for: .navigationBar)
             .sheet(isPresented: $showAdd) { addSheet }
         }
     }

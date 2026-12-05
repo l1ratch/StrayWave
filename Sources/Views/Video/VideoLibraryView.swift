@@ -20,7 +20,9 @@ struct VideoLibraryView: View {
         NavigationStack(path: $path) {
             Group {
                 if items.isEmpty {
-                    ContentUnavailableView {
+                    VStack(spacing: 0) {
+                        AppPageHeader("Видео") { addMenu }
+                        ContentUnavailableView {
                         Label("Видео пока нет", systemImage: "film")
                     } description: {
                         Text("Скопируйте mp4/mov/m4v в папку StrayWave в «Файлах» или добавьте кнопкой «+» — они появятся здесь автоматически.")
@@ -34,23 +36,20 @@ struct VideoLibraryView: View {
                         }
                         .buttonStyle(.borderedProminent)
                     }
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 } else {
                     ScrollView {
-                        rows
-                            .padding(.top, Spacing.xSmall)
+                        VStack(spacing: 0) {
+                            AppPageHeader("Видео") { addMenu }
+                            rows
+                        }
                     }
                     .scrollIndicators(.hidden)
                     .refreshable { await app.rescanLibrary() }
                 }
             }
-            .navigationTitle("Видео")
-            .navigationBarTitleDisplayMode(.large)
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    addMenu
-                }
-            }
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: VideoRoute.self) { route in
                 switch route {
                 case .all: VideoAllPage()

@@ -16,7 +16,10 @@ struct SettingsRootView: View {
 
     var body: some View {
         NavigationStack {
-            List {
+            VStack(spacing: 0) {
+                AppPageHeader("Настройки") { EmptyView() }
+
+                List {
                 Section("Профиль") {
                     NavigationLink {
                         ProfileView()
@@ -66,11 +69,11 @@ struct SettingsRootView: View {
                         Label("О программе", systemImage: "info.circle")
                     }
                 }
+                }
+                .listStyle(.insetGrouped)
+                .scrollIndicators(.hidden)
             }
-            .listStyle(.insetGrouped)
-            .scrollIndicators(.hidden)
-            .navigationTitle("Настройки")
-            .navigationBarTitleDisplayMode(.large)
+            .toolbar(.hidden, for: .navigationBar)
         }
     }
 

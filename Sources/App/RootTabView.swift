@@ -61,18 +61,11 @@ struct RootTabView: View {
             guard selection == .search, app.searchQuery.isEmpty else { return }
             selection = lastNonSearchTab
         }
-        // Раскрытый плеер — системный sheet: свайп вниз работает нативно,
-        // а явная кнопка chevron.down в самом плеере даёт тот же сценарий.
-        .sheet(isPresented: $showFullPlayer) {
+        // Полный экран исключает границы large-sheet, которые были видны
+        // белыми/чёрными полосами вокруг плеера на части устройств.
+        .fullScreenCover(isPresented: $showFullPlayer) {
             FullScreenAudioPlayerView()
-                .presentationDetents([.large])
-                .presentationDragIndicator(.hidden)
-                // Полный плеер всегда тёмный. Без явного фона SwiftUI берёт
-                // материал родительской вкладки; в светлой теме это давало
-                // белую полосу под плеером на краю large-sheet.
-                .presentationBackground(.black)
                 .preferredColorScheme(.dark)
-                .navigationTransition(.zoom(sourceID: "miniPlayer", in: playerNamespace))
         }
         // Видео: только системный AVPlayerViewController — со своим крестиком,
         // PiP, Live Text и скоростями. Своего оверлея больше не рисуем.
