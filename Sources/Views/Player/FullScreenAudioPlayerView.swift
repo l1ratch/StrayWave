@@ -10,8 +10,7 @@ import CoreGraphics
 /// системным звуком), никаких стеклянных капсул и бейджей «прямой эфир» —
 /// только элементы, которые действительно управляют воспроизведением.
 ///
-/// Жесты оставлены системными: свайп вниз закрывает лист, а навигация по
-/// трекам выполняется явными кнопками транспорта.
+/// Свайп вниз по верхней части экрана сворачивает плеер.
 struct FullScreenAudioPlayerView: View {
     @Environment(MediaPlayerEngine.self) private var engine
     @Environment(\.dismiss) private var dismiss
@@ -22,24 +21,34 @@ struct FullScreenAudioPlayerView: View {
     @State private var scrubberValue: Double?
     @State private var palette: [ArtworkPalette.RGB] = []
     @State private var artwork: UIImage?
+    @GestureState(resetTransaction: Transaction(animation: .spring(response: 0.28, dampingFraction: 0.85)))
+    private var dismissOffset: CGFloat = 0
     private var currentItem: MediaItem? { engine.currentItem }
 
     var body: some View {
         GeometryReader { geo in
             ZStack {
-                backdrop(width: geo.size.width, height: geo.size.height)
-
                 if let item = currentItem {
                     trackContent(item: item, size: geo.size)
                 } else if let radio = engine.radioNowPlaying {
                     radioContent(radio: radio, size: geo.size)
                 } else {
-                    ContentUnavailableView("Ничего не играет", systemImage: "music.note")
-                        .foregroundStyle(.white)
-                        .frame(width: geo.size.width, height: geo.size.height)
+                    ContentUnavailableView {
+                        Label("Ничего не играет", systemImage: "music.note")
+                    } actions: {
+                        Button("Свернуть плеер") { dismiss() }
+                    }
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            .offset(y: reduceMotion ? 0 : dismissOffset)
+        }
+        .background {
+            GeometryReader { geo in
+                backdrop(width: geo.size.width, height: geo.size.height)
+            }
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
         }
         .task { await loadArtwork() }
         .onChange(of: engine.currentItem?.id) { _, _ in
@@ -57,10 +66,11 @@ struct FullScreenAudioPlayerView: View {
         let side = artworkSide(in: size)
 
         return VStack(spacing: 0) {
-            nowPlayingHeader(item: item)
-                .padding(.top, Spacing.small)
-
-            artworkBlock(item: item, side: side)
+            dismissSurface {
+                nowPlayingHeader(item: item)
+                    .padding(.top, Spacing.small)
+                artworkBlock(item: item, side: side)
+            }
 
             Spacer(minLength: Spacing.mediumLarge)
 
@@ -97,26 +107,11 @@ struct FullScreenAudioPlayerView: View {
         let side = artworkSide(in: size)
 
         return VStack(spacing: 0) {
-            radioHeader()
-                .padding(.top, Spacing.small)
-
-            RoundedRectangle(cornerRadius: Radius.artworkLarge, style: .continuous)
-                .fill(
-                    LinearGradient(
-                        colors: [Color(red: 0.35, green: 0.16, blue: 0.65),
-                                 Color(red: 0.12, green: 0.25, blue: 0.58)],
-                        startPoint: .topLeading,
-                        endPoint: .bottomTrailing
-                    )
-                )
-                .frame(width: side, height: side)
-                .overlay(
-                    Image(systemName: "antenna.radiowaves.left.and.right")
-                        .font(.system(size: side * 0.3, weight: .medium))
-                        .foregroundStyle(.white.opacity(0.9))
-                )
-                .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
-                .accessibilityHidden(true)
+            dismissSurface {
+                radioHeader()
+                    .padding(.top, Spacing.small)
+                radioArtwork(side: side)
+            }
 
             Spacer(minLength: Spacing.large)
 
@@ -167,6 +162,53 @@ struct FullScreenAudioPlayerView: View {
         }
         .padding(.horizontal, Spacing.large)
         .frame(width: size.width, height: size.height)
+    }
+
+    private func radioArtwork(side: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: Radius.artworkLarge, style: .continuous)
+            .fill(
+                LinearGradient(
+                    colors: [Color(red: 0.35, green: 0.16, blue: 0.65),
+                             Color(red: 0.12, green: 0.25, blue: 0.58)],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
+            )
+            .frame(width: side, height: side)
+            .overlay {
+                Image(systemName: "antenna.radiowaves.left.and.right")
+                    .font(.system(size: side * 0.3, weight: .medium))
+                    .foregroundStyle(.white.opacity(0.9))
+            }
+            .shadow(color: .black.opacity(0.35), radius: 24, y: 14)
+            .accessibilityHidden(true)
+    }
+
+    // MARK: - Сворачивание
+
+    private func dismissSurface<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0, content: content)
+            .contentShape(Rectangle())
+            .simultaneousGesture(
+                DragGesture(minimumDistance: 16, coordinateSpace: .global)
+                    .updating($dismissOffset) { value, offset, _ in
+                        let movement = value.translation
+                        offset = isDownward(movement) ? movement.height * 0.65 : 0
+                    }
+                    .onEnded { value in
+                        let movement = value.translation
+                        guard isDownward(movement) else { return }
+                        let projected = value.predictedEndTranslation
+                        if movement.height >= 90 ||
+                            (movement.height >= 32 && isDownward(projected) && projected.height >= 150) {
+                            dismiss()
+                        }
+                    }
+            )
+    }
+
+    private func isDownward(_ movement: CGSize) -> Bool {
+        movement.height > abs(movement.width) * 1.3
     }
 
     // MARK: - Геометрия
@@ -372,6 +414,11 @@ struct FullScreenAudioPlayerView: View {
                 .clipped()
                 .opacity(0.42)
             }
+            LinearGradient(
+                colors: [.black.opacity(0.28), .black.opacity(0.62)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
         }
         .frame(width: width, height: height)
         .clipped()
